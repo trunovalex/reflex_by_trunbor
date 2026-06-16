@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REFLEX</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;700;800&display=swap');
+
+  :root{
+    --bg:#0a0e0f;
+    --panel:#0f1517;
+    --ink:#e8f0ee;
+    --dim:#5a6b68;
+    --acid:#c6ff3d;
+    --hot:#ff3d5e;
+    --line:#1c2628;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Space Grotesk',sans-serif;
+    display:flex;align-items:center;justify-content:center;
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  .stage{
+    width:min(560px,92vw);
+    position:relative;
+    padding:0 4px;
+  }
+
+  /* top bar */
+  .hud{
+    display:flex;justify-content:space-between;align-items:flex-end;
+    margin-bottom:22px;
+    font-family:'JetBrains Mono',monospace;
+  }
+  .hud .lab{font-size:10px;letter-spacing:.28em;color:var(--dim);text-transform:uppercase;display:block;margin-bottom:6px}
+  .hud .val{font-size:26px;font-weight:800;line-height:1}
+  .hud .best .val{color:var(--acid)}
+
+  /* combo pill — floats top-center of arena while a streak builds */
+  .combo{
+    position:absolute;top:14px;left:50%;transform:translateX(-50%) scale(.8);
+    z-index:3;
+    font-family:'JetBrains Mono',monospace;font-weight:800;
+    font-size:13px;letter-spacing:.12em;
+    color:var(--bg);background:var(--acid);
+    padding:5px 12px;border-radius:20px;
+    opacity:0;transition:opacity .12s ease,transform .12s ease;
+  }
+  .combo.show{opacity:1;transform:translateX(-50%) scale(1)}
+  .combo.bump{animation:bump .2s ease}
+  @keyframes bump{0%{transform:translateX(-50%) scale(1)}45%{transform:translateX(-50%) scale(1.22)}100%{transform:translateX(-50%) scale(1)}}
+  .brand{
+    text-align:center;flex:1;
+  }
+  .brand b{
+    font-family:'JetBrains Mono',monospace;
+    font-weight:800;font-size:13px;letter-spacing:.5em;
+    color:var(--ink);
+  }
+  .brand span{display:block;font-size:9px;letter-spacing:.3em;color:var(--dim);margin-top:5px}
+
+  /* layout toggle */
+  .toggle{
+    display:inline-flex;margin-top:9px;
+    border:1px solid var(--line);border-radius:8px;overflow:hidden;
+    font-family:'JetBrains Mono',monospace;
+  }
+  .toggle button{
+    background:transparent;border:none;cursor:pointer;
+    color:var(--dim);font-weight:700;font-size:10px;letter-spacing:.2em;
+    padding:5px 12px;transition:all .15s ease;font-family:inherit;
+  }
+  .toggle button.on{background:var(--acid);color:var(--bg)}
+
+  /* arena */
+  .arena{
+    position:relative;
+    aspect-ratio:1/1;
+    background:
+      radial-gradient(120% 120% at 50% 0%, #121a1c 0%, var(--panel) 60%);
+    border:1px solid var(--line);
+    border-radius:18px;
+    display:flex;align-items:center;justify-content:center;
+    overflow:hidden;
+  }
+  /* timer ring */
+  .ring{
+    position:absolute;inset:0;
+    display:flex;align-items:center;justify-content:center;
+  }
+  svg.ring-svg{width:74%;height:74%;transform:rotate(-90deg)}
+  .ring-track{fill:none;stroke:var(--line);stroke-width:3}
+  .ring-prog{fill:none;stroke:var(--acid);stroke-width:3;stroke-linecap:round;
+    transition:stroke .08s linear;}
+
+  /* the key prompt */
+  .key{
+    position:relative;z-index:2;
+    font-family:'JetBrains Mono',monospace;
+    font-weight:800;
+    font-size:clamp(70px,20vw,128px);
+    line-height:1;
+    color:var(--ink);
+    text-transform:uppercase;
+    user-select:none;
+  }
+  .key.flash-ok{animation:ok .18s ease}
+  .key.flash-bad{animation:bad .3s ease}
+  @keyframes ok{0%{transform:scale(1)}40%{transform:scale(1.18);color:var(--acid)}100%{transform:scale(1)}}
+  @keyframes bad{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px);color:var(--hot)}60%{transform:translateX(8px)}}
+
+  /* idle / over overlay */
+  .overlay{
+    position:absolute;inset:0;z-index:5;
+    background:rgba(8,12,13,.82);
+    backdrop-filter:blur(3px);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:30px;
+    transition:opacity .2s ease;
+  }
+  .overlay.hide{opacity:0;pointer-events:none}
+  .overlay h1{
+    font-family:'JetBrains Mono',monospace;
+    font-size:13px;letter-spacing:.4em;color:var(--dim);
+    text-transform:uppercase;margin-bottom:18px;
+  }
+  .overlay .big{
+    font-family:'JetBrains Mono',monospace;
+    font-size:64px;font-weight:800;line-height:1;margin-bottom:6px;
+  }
+  .overlay .big.score{color:var(--acid)}
+  .overlay .sub{color:var(--dim);font-size:14px;margin-bottom:26px;max-width:300px}
+  .overlay .newrec{color:var(--hot);font-weight:700;font-size:12px;letter-spacing:.2em;
+    font-family:'JetBrains Mono',monospace;margin-bottom:20px;text-transform:uppercase}
+  .btn{
+    font-family:'JetBrains Mono',monospace;
+    font-weight:700;font-size:13px;letter-spacing:.18em;text-transform:uppercase;
+    color:var(--bg);background:var(--acid);
+    border:none;border-radius:10px;
+    padding:15px 30px;cursor:pointer;
+    transition:transform .1s ease, box-shadow .2s ease;
+    box-shadow:0 0 0 rgba(198,255,61,0);
+  }
+  .btn:hover{box-shadow:0 0 28px rgba(198,255,61,.35);transform:translateY(-1px)}
+  .btn:active{transform:translateY(0)}
+  /* secondary button — share */
+  .btn.ghost{
+    background:transparent;color:var(--acid);
+    border:1px solid var(--acid);
+    box-shadow:none;margin-top:12px;
+  }
+  .btn.ghost:hover{background:rgba(198,255,61,.08);box-shadow:0 0 22px rgba(198,255,61,.18)}
+  .btn.ghost.copied{color:var(--bg);background:var(--acid)}
+  .btnrow{display:flex;flex-direction:column;align-items:center}
+  .hint{margin-top:18px;font-family:'JetBrains Mono',monospace;font-size:10px;
+    letter-spacing:.2em;color:var(--dim);text-transform:uppercase}
+
+  /* sound toggle — small, lives bottom-left of arena */
+  .snd{
+    position:absolute;bottom:12px;left:14px;z-index:4;
+    font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.18em;
+    color:var(--dim);background:transparent;border:1px solid var(--line);
+    border-radius:7px;padding:5px 9px;cursor:pointer;text-transform:uppercase;
+    transition:color .15s ease,border-color .15s ease;
+  }
+  .snd:hover{color:var(--ink)}
+  .snd.on{color:var(--acid);border-color:var(--acid)}
+
+  /* signature */
+  .sig{
+    text-align:center;margin-top:20px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:10px;letter-spacing:.32em;color:var(--dim);
+    text-transform:uppercase;
+  }
+  .sig b{color:var(--ink);font-weight:700}
+
+  /* live readout under arena */
+  .foot{
+    display:flex;justify-content:space-between;
+    margin-top:18px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;letter-spacing:.15em;color:var(--dim);
+    text-transform:uppercase;
+  }
+  .foot b{color:var(--ink)}
+  .lvlbar{height:2px;background:var(--line);margin-top:14px;border-radius:2px;overflow:hidden}
+  .lvlbar i{display:block;height:100%;width:0;background:var(--hot);transition:width .2s ease}
+  @media (prefers-reduced-motion:reduce){
+    .key.flash-ok,.key.flash-bad{animation:none}
+  }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="hud">
+      <div class="score">
+        <span class="lab">Счёт</span>
+        <span class="val" id="score">0</span>
+      </div>
+      <div class="brand">
+        <b>R E F L E X</b>
+        <span>нажми клавишу. быстрее.</span>
+        <div class="toggle" id="toggle">
+          <button data-lang="en">ENG</button>
+          <button data-lang="ru" class="on">РУС</button>
+        </div>
+      </div>
+      <div class="best">
+        <span class="lab">Рекорд</span>
+        <span class="val" id="best">0</span>
+      </div>
+    </div>
+
+    <div class="arena">
+      <div class="combo" id="combo">×2</div>
+      <div class="ring">
+        <svg class="ring-svg" viewBox="0 0 100 100">
+          <circle class="ring-track" cx="50" cy="50" r="46"/>
+          <circle class="ring-prog" id="ring" cx="50" cy="50" r="46"
+            stroke-dasharray="289" stroke-dashoffset="0"/>
+        </svg>
+      </div>
+      <div class="key" id="key">A</div>
+
+      <div class="overlay" id="overlay">
+        <h1 id="ovTitle">Готов?</h1>
+        <div class="big" id="ovBig">REFLEX</div>
+        <div class="sub" id="ovSub">На экране появится буква. Нажми её на клавиатуре раньше, чем кончится круг. С каждым разом времени всё меньше.</div>
+        <div class="newrec" id="ovRec" style="display:none">★ новый рекорд</div>
+        <div class="btnrow">
+          <button class="btn" id="startBtn">Начать</button>
+          <button class="btn ghost" id="shareBtn" style="display:none">Бросить вызов другу</button>
+        </div>
+        <div class="hint">или нажми ПРОБЕЛ</div>
+      </div>
+
+      <button class="snd on" id="sndBtn">🔊 звук</button>
+    </div>
+
+    <div class="sig">by <b>TRUNBOR</b></div>
+
+    <div class="foot">
+      <span>Уровень <b id="level">1</b></span>
+      <span>Окно <b id="window">1500</b> мс</span>
+    </div>
+    <div class="lvlbar"><i id="lvlfill"></i></div>
+  </div>
+
+<script>
+(function(){
+  // latin set (full A-Z) and cyrillic set (unambiguous single keys only —
+  // no ё/ъ and other edge keys, so a hit is always fair)
+  const SETS={
+    en:"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""),
+    ru:"АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЫЭЮЯ".split("")
+  };
+  let lang="ru";
+  let KEYS=SETS[lang];
+  const RING_LEN=289;            // 2*pi*46 ~ circumference
+  const START_MS=1500;          // starting window
+  const MIN_MS=380;             // floor — never faster than this
+  const STEP=55;                // ms shaved each correct hit
+
+  const $=id=>document.getElementById(id);
+  const elKey=$("key"), elScore=$("score"), elBest=$("best"),
+        elLevel=$("level"), elWindow=$("window"), elRing=$("ring"),
+        elFill=$("lvlfill"), overlay=$("overlay"),
+        ovTitle=$("ovTitle"), ovBig=$("ovBig"), ovSub=$("ovSub"),
+        ovRec=$("ovRec"), startBtn=$("startBtn"),
+        elCombo=$("combo"), shareBtn=$("shareBtn"), sndBtn=$("sndBtn");
+
+  let best=0;                   // session best (no browser storage in artifacts)
+  let score=0, current=null, windowMs=START_MS, deadline=0, raf=null, playing=false;
+  let combo=0;                  // current streak of hits
+  let points=0;                 // score with combo multiplier applied
+  let lastScore=0;              // for the share text
+
+  elBest.textContent=best;
+
+  /* ---- sound: tiny WebAudio blips, no files needed ---- */
+  let soundOn=true, actx=null;
+  function ac(){ if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)(); return actx; }
+  function blip(freq,dur,type,vol){
+    if(!soundOn) return;
+    const c=ac(); const o=c.createOscillator(), g=c.createGain();
+    o.type=type||"square"; o.frequency.value=freq;
+    g.gain.setValueAtTime(vol||0.06,c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+(dur||0.08));
+    o.connect(g).connect(c.destination);
+    o.start(); o.stop(c.currentTime+(dur||0.08));
+  }
+  // hit pitch rises with combo for a satisfying "climbing" feel
+  function sndHit(){ blip(420+Math.min(combo,12)*38,0.07,"square",0.05); }
+  function sndFail(){ blip(150,0.28,"sawtooth",0.09); setTimeout(()=>blip(90,0.3,"sawtooth",0.08),60); }
+
+  function pickKey(){
+    let k; do{ k=KEYS[Math.random()*KEYS.length|0]; }while(k===current);
+    current=k;
+    elKey.textContent=k;
+  }
+
+  function tick(){
+    const left=deadline-performance.now();
+    const frac=Math.max(0,left/windowMs);
+    elRing.style.strokeDashoffset=(RING_LEN*(1-frac)).toFixed(1);
+    // ring goes hot as time runs low
+    elRing.style.stroke = frac<.3 ? "var(--hot)" : "var(--acid)";
+    if(left<=0){ return fail(); }
+    raf=requestAnimationFrame(tick);
+  }
+
+  function nextRound(){
+    pickKey();
+    elLevel.textContent=score+1;
+    elWindow.textContent=Math.round(windowMs);
+    elFill.style.width=(100*(1-(windowMs-MIN_MS)/(START_MS-MIN_MS)))+"%";
+    deadline=performance.now()+windowMs;
+    cancelAnimationFrame(raf);
+    raf=requestAnimationFrame(tick);
+  }
+
+  function showCombo(){
+    if(combo>=2){
+      elCombo.textContent="×"+mult();
+      elCombo.classList.add("show");
+      elCombo.classList.remove("bump");void elCombo.offsetWidth;
+      elCombo.classList.add("bump");
+    } else {
+      elCombo.classList.remove("show");
+    }
+  }
+  // multiplier grows every 5-streak: 2..3..4, capped so it stays sane
+  function mult(){ return Math.min(5, 1+Math.floor(combo/5)); }
+
+  function hit(){
+    score++;
+    combo++;
+    points+=mult();                 // combo-weighted scoring
+    elScore.textContent=points;
+    showCombo();
+    sndHit();
+    elKey.classList.remove("flash-ok");void elKey.offsetWidth;
+    elKey.classList.add("flash-ok");
+    windowMs=Math.max(MIN_MS,windowMs-STEP);
+    nextRound();
+  }
+
+  function fail(){
+    playing=false;
+    combo=0;
+    elCombo.classList.remove("show");
+    cancelAnimationFrame(raf);
+    sndFail();
+    elKey.classList.remove("flash-bad");void elKey.offsetWidth;
+    elKey.classList.add("flash-bad");
+    const rec = points>best;
+    if(rec) best=points;
+    elBest.textContent=best;
+    lastScore=points;
+    ovTitle.textContent="Конец";
+    ovBig.textContent=points;
+    ovBig.classList.add("score");
+    ovSub.textContent = points===0
+      ? "Ноль. Бывает. Жми и пробуй снова."
+      : "Ты набрал "+points+" ("+score+" "+plural(score)+"). Побьёшь?";
+    ovRec.style.display = rec && points>0 ? "block" : "none";
+    startBtn.textContent="Ещё раз";
+    shareBtn.style.display = points>0 ? "inline-block" : "none";
+    shareBtn.classList.remove("copied");
+    shareBtn.textContent="Бросить вызов другу";
+    setTimeout(()=>overlay.classList.remove("hide"),260);
+  }
+
+  function plural(n){
+    const a=n%10,b=n%100;
+    if(a===1&&b!==11)return "уровень";
+    if(a>=2&&a<=4&&(b<10||b>=20))return "уровня";
+    return "уровней";
+  }
+
+  function start(){
+    score=0;points=0;combo=0;windowMs=START_MS;current=null;playing=true;
+    elScore.textContent=0;
+    elCombo.classList.remove("show");
+    ovBig.classList.remove("score");
+    overlay.classList.add("hide");
+    if(soundOn){ try{ ac().resume(); }catch(e){} }  // unlock audio on user gesture
+    nextRound();
+  }
+
+  document.addEventListener("keydown",e=>{
+    if(e.code==="Space"){ e.preventDefault();
+      if(!playing){ start(); } return; }
+    if(!playing) return;
+    const k=e.key.toUpperCase();
+    if(k.length===1){
+      // ignore keys outside the current alphabet; only judge real letters
+      const known = SETS[lang].includes(k);
+      if(!known) return;
+      if(k===current){ hit(); } else { fail(); }
+    }
+  });
+
+  // layout toggle — disabled mid-game so you can't swap alphabets while playing
+  document.getElementById("toggle").addEventListener("click",e=>{
+    const btn=e.target.closest("button"); if(!btn) return;
+    if(playing) return;
+    lang=btn.dataset.lang;
+    KEYS=SETS[lang];
+    [...e.currentTarget.children].forEach(b=>b.classList.toggle("on",b===btn));
+    elKey.textContent = lang==="ru" ? "А" : "A";
+  });
+
+  startBtn.addEventListener("click",start);
+
+  // sound toggle
+  sndBtn.addEventListener("click",()=>{
+    soundOn=!soundOn;
+    sndBtn.classList.toggle("on",soundOn);
+    sndBtn.textContent=(soundOn?"🔊":"🔇")+" звук";
+    if(soundOn){ try{ ac().resume(); }catch(e){} blip(600,0.06,"square",0.05); }
+  });
+
+  // share / challenge — copies a brag line + link to clipboard
+  shareBtn.addEventListener("click",async ()=>{
+    const url=location.href;
+    const text="REFLEX — я набрал "+lastScore+" очков. Слабо побить? "+url;
+    let ok=false;
+    try{ await navigator.clipboard.writeText(text); ok=true; }
+    catch(e){
+      // fallback for browsers/contexts without clipboard API
+      const ta=document.createElement("textarea");
+      ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+      document.body.appendChild(ta); ta.select();
+      try{ ok=document.execCommand("copy"); }catch(_){}
+      document.body.removeChild(ta);
+    }
+    shareBtn.classList.toggle("copied",ok);
+    shareBtn.textContent = ok ? "✓ Вызов скопирован" : "Скопируй: "+lastScore+" очков";
+  });
+})();
+</script>
+</body>
+</html>
